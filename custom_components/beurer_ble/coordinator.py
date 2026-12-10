@@ -81,7 +81,7 @@ class BeurerCoordinator:
         self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._task: asyncio.Task | None = None
         self._last_run = 0.0
-        self._unsub: CALLBACK_TYPE | None = None
+        self._unsub: list[CALLBACK_TYPE] = []
         self.person_map: dict[str, str] = dict(entry.options.get(CONF_PERSONS, {}))
         # User to create on the scale at the next connection, plus the HA person for it.
         self.pending_user: NewUser | None = None
@@ -158,18 +158,25 @@ class BeurerCoordinator:
                     self.latest["guest"] = meas
             if "guest" in self.latest:
                 self.persons.setdefault("guest", "Gast")
-        self._unsub = bluetooth.async_register_callback(
-            self.hass,
-            self._async_on_advertisement,
-            bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=True),
-            bluetooth.BluetoothScanningMode.ACTIVE,
+        self._unsub.append(
+            bluetooth.async_register_callback(
+                self.hass,
+                self._async_on_advertisement,
+                bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=True),
+                bluetooth.BluetoothScanningMode.ACTIVE,
+            )
         )
+        # HA 2026.12+: also get the unchanged advertisements, which the callback above
+        # skips as long as HA keeps the device in its history (sometimes for hours).
+        if register_each := getattr(bluetooth, "async_register_advertisement_callback", None):
+            self._unsub.append(
+                register_each(self.hass, self._async_on_each_advertisement, self.address)
+            )
 
     async def async_stop(self) -> None:
         """Stop listening and cancel a running sync."""
-        if self._unsub:
-            self._unsub()
-            self._unsub = None
+        while self._unsub:
+            self._unsub.pop()()
         if self._task and not self._task.done():
             self._task.cancel()
 
@@ -185,6 +192,11 @@ class BeurerCoordinator:
         self._task = self.entry.async_create_background_task(
             self.hass, self._async_sync_and_rearm(), f"{DOMAIN}_sync_{self.address}"
         )
+
+    @callback
+    def _async_on_each_advertisement(self, service_info: bluetooth.BluetoothServiceInfoBleak) -> None:
+        if service_info.connectable:
+            self._async_on_advertisement(service_info, bluetooth.BluetoothChange.ADVERTISEMENT)
 
     async def _async_sync_and_rearm(self) -> None:
         try:
