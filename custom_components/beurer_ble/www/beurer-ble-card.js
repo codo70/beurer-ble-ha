@@ -228,11 +228,11 @@ class BeurerBleCard extends HTMLElement {
 
   _header(person) {
     const show = this._config.show;
-    const keys = show === "scale" ? ["weight_kg"] : show === "blood_pressure" ? ["systolic"] : ["weight_kg", "systolic"];
+    // The time of the reading itself: last_changed also moves at every HA restart.
+    const keys = show === "scale" ? ["timestamp"] : show === "blood_pressure" ? ["bp_timestamp"] : ["timestamp", "bp_timestamp"];
     const stamps = keys
-      .map((k) => person.entities[k] && this._hass.states[person.entities[k]]?.last_changed)
-      .filter(Boolean)
-      .map((s) => new Date(s));
+      .map((k) => person.entities[k] && new Date(this._hass.states[person.entities[k]]?.state))
+      .filter((d) => d && !isNaN(d));
     const last = stamps.length ? new Date(Math.max(...stamps)) : null;
     const when = last
       ? last.toLocaleString(this._hass.language || undefined, { dateStyle: "medium", timeStyle: "short" })
