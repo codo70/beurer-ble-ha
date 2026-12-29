@@ -10,7 +10,7 @@ Home-Assistant-Integration für **Bluetooth-Waagen und Blutdruckmessgeräte von 
 
 Die Waagen-Protokolle folgen den nachgebauten Umsetzungen von [openScale](https://github.com/oliexdev/openScale). Blutdruckmessgeräte nutzen das Standard-Bluetooth-Profil für Blutdruck.
 
-> **Status:** Version 1.0. Mit echten Geräten getestet: **Beurer BF700** (Benutzer anlegen, Referenzmessung, Körperanalyse) und **Beurer BM 85** (zwei Benutzer, gespeicherte Messungen). Die übrigen Geräte sind nach openScale umgesetzt und nur gegen nachgebaute Geräte getestet – Rückmeldungen willkommen.
+> **Status:** Version 1.0. Mit echten Geräten getestet: **Beurer BF700** (Benutzer anlegen, Referenzmessung, Körperanalyse), **Beurer BM 85** (zwei Benutzer, gespeicherte Messungen) und **Beurer BF720** (ein Benutzer, gespeicherte Messungen, lokaler Bluetooth-Adapter). Die übrigen Geräte sind nach openScale umgesetzt und nur gegen nachgebaute Geräte getestet – Rückmeldungen willkommen.
 
 ## Unterstützte Geräte
 
@@ -135,7 +135,7 @@ Ohne Code kommen nur die Messungen an, die gemacht werden, während Home Assista
 ## Hinweise
 
 - Die Geräte erlauben immer nur **eine** Verbindung. HealthManager auf dem Handy schließen, sonst schnappt es sich das Gerät zuerst.
-- Manche Geräte verlangen eine Kopplung. Verlangt ein Gerät Verschlüsselung, versucht die Integration einmal selbst zu koppeln.
+- Manche Geräte verlangen eine Kopplung, z. B. die BF720. Die Integration koppelt dann selbst. Kommt über einen Bluetooth-Proxy nichts an, das Gerät einmal am Proxy von Hand koppeln, falls er das anbietet (z. B. bei Kiosk Satellite auf Android). Geräte, die beim Koppeln einen Code zum Eintippen anzeigen, gehen nicht.
 - Debug-Log einschalten:
   ```yaml
   logger:
@@ -165,7 +165,7 @@ Home Assistant custom integration for **Beurer / Sanitas Bluetooth scales and bl
 
 The scale protocols follow the reverse-engineered implementations in [openScale](https://github.com/oliexdev/openScale). Blood pressure monitors use the standard Bluetooth Blood Pressure profile.
 
-> **Status:** Version 1.0. Tested with real devices: **Beurer BF700** (creating users, reference measurement, body analysis) and **Beurer BM 85** (two users, stored readings). The other devices follow openScale and are tested against simulated devices only – feedback welcome.
+> **Status:** Version 1.0. Tested with real devices: **Beurer BF700** (creating users, reference measurement, body analysis), **Beurer BM 85** (two users, stored readings) and **Beurer BF720** (one user, stored measurements, local Bluetooth adapter). The other devices follow openScale and are tested against simulated devices only – feedback welcome.
 
 ## Supported devices
 
@@ -290,7 +290,7 @@ Then restart Home Assistant, wake the device and confirm it under *Settings → 
 ## Notes
 
 - Devices accept only **one** connection at a time. Close HealthManager on your phone, otherwise it may grab the device first.
-- Some devices require pairing. The integration tries to pair once on its own if the device demands encryption.
+- Some devices require pairing, e.g. the BF720. The integration then pairs on its own. If nothing arrives through a Bluetooth proxy, pair the device by hand on the proxy if it offers that (e.g. Kiosk Satellite on Android, for example). Devices that show a code to type in during pairing do not work.
 - Debug logging:
   ```yaml
   logger:

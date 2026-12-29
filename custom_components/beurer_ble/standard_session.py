@@ -259,7 +259,18 @@ class StandardSession(BaseSession):
         """Run the sync. Nothing is deleted on the scale."""
         weight = self._find_char(SVC_WEIGHT_SCALE, CHR_WEIGHT_MEASUREMENT)
         if weight is None:
+            # Seen with an incomplete service list from the adapter's cache.
+            _LOGGER.debug("Services seen: %s", [svc.uuid for svc in self._client.services])
+            if clear_cache := getattr(self._client, "clear_cache", None):
+                await clear_cache()
+            self.retry_soon = True
             raise BleakError("Weight Scale service not found")
+        if self._model.pair_first:
+            try:
+                await self._pair()
+            except (BleakError, TimeoutError) as err:
+                _LOGGER.warning("Pairing with the %s failed: %r", self._model.model, err)
+                raise
         await self._notify_with_pairing(weight, "weight")
         if body := self._find_char(SVC_BODY_COMPOSITION, CHR_BODY_COMPOSITION):
             await self._client.start_notify(body, self._notify_cb("bodycomp"))

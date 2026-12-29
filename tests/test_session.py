@@ -176,6 +176,28 @@ async def test_std():
     assert any(u == U(0x2A2B) for u, _ in dev.writes), "clock not set"
     print("standard session OK", m)
 asyncio.run(test_std())
+
+class UnpairedBF720(FakeBF720):
+    """Refuses subscriptions until paired, like the real scale."""
+    async def start_notify(self, char, cb):
+        if not self.paired: raise BleakError("Unlikely Error")
+        await super().start_notify(char, cb)
+class NoServices(FakeBF720):
+    def __init__(self): super().__init__(); self.services = Services([]); self.cleared = False
+    async def clear_cache(self): self.cleared = True
+async def test_pairing():
+    dev = UnpairedBF720()
+    s = std.StandardSession(dev, timezone.utc, devices.identify("BF720"), {1: 4711})
+    await s.run(0)
+    assert dev.paired and len(s.measurements["1"]) == 1 and not s.retry_soon
+    dev = NoServices()
+    s = std.StandardSession(dev, timezone.utc, devices.identify("BF720"), {})
+    try: await s.run(0)
+    except BleakError: pass
+    else: raise AssertionError("missing service not reported")
+    assert dev.cleared and s.retry_soon
+    print("pairing / incomplete services OK")
+asyncio.run(test_pairing())
 print("ALL OK")
 
 # ---------------------------------------------------------------- guest assignment by weight

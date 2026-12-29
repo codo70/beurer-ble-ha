@@ -13,10 +13,13 @@ import time
 from bleak import BleakClient
 from bleak.exc import BleakError
 
+from .pairing import pairing_agent
+
 _LOGGER = logging.getLogger(__name__)
 
 LB_TO_KG = 0.45359237
 KPA_TO_MMHG = 7.50062
+PAIR_TIMEOUT = 30
 
 
 def uuid16(short: int) -> str:
@@ -106,6 +109,10 @@ class BaseSession:
         self.measurements: dict[str, list[dict]] = {}
         self.battery: int | None = None
         self.connected_ok = False
+        # Bluetooth address, for the pairing agent.
+        self.address: str | None = None
+        # The sync failed in a way that is worth a quick second attempt.
+        self.retry_soon = False
         # Called (without arguments) whenever a finished measurement was received.
         self.on_data = None
 
@@ -185,13 +192,18 @@ class BaseSession:
         if not targets:
             _LOGGER.debug("Device offers no writable clock characteristic")
 
+    async def _pair(self) -> None:
+        """Pair with the device. Returns at once if it is already paired."""
+        async with pairing_agent(self.address), asyncio.timeout(PAIR_TIMEOUT):
+            await self._client.pair()
+
     async def _notify_with_pairing(self, char, tag: str) -> None:
         """Subscribe; if the device demands encryption, pair once and retry."""
         try:
             await self._client.start_notify(char, self._notify_cb(tag))
         except BleakError as err:
             _LOGGER.debug("Subscribe to %s failed (%s), trying to pair", tag, err)
-            await self._client.pair()
+            await self._pair()
             await self._client.start_notify(char, self._notify_cb(tag))
 
     async def _drain(self, handler, idle: float, total: float) -> None:

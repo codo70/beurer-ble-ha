@@ -19,6 +19,9 @@
     }
   },
   "options": {
+    "error": {
+      "invalid_consent": "Jeden Code als Platz:Code eintragen, z. B. 1:1234."
+    },
     "step": {
       "init": {
         "title": "Personen zuordnen",

@@ -45,6 +45,12 @@ EVENT_MEASUREMENT = f"{DOMAIN}_measurement"
 GUEST_PIDS = ("guest",)
 
 
+def consents_valid(text: str | None) -> bool:
+    """Whether every part of the text is a slot:code pair (empty is fine)."""
+    parts = [p for p in (text or "").replace(";", ",").split(",") if p.strip()]
+    return len(parse_consents(text)) == len(parts)
+
+
 def parse_consents(text: str | None) -> dict[int, int]:
     """Parse "1:1234, 2:0815" into {slot: code}."""
     result: dict[int, int] = {}
@@ -81,6 +87,7 @@ class BeurerCoordinator:
         self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._task: asyncio.Task | None = None
         self._last_run = 0.0
+        self._retried = False
         self._unsub: list[CALLBACK_TYPE] = []
         self.person_map: dict[str, str] = dict(entry.options.get(CONF_PERSONS, {}))
         # User to create on the scale at the next connection, plus the HA person for it.
@@ -257,6 +264,8 @@ class BeurerCoordinator:
             self._retry_soon()
             return
         session = self._make_session(client)
+        if not isinstance(session, SanitasSession):
+            session.address = self.address
         # Show each measurement right away instead of after the whole sync.
         if isinstance(session, SanitasSession):
             session.on_data = lambda: self.hass.async_create_task(
@@ -274,6 +283,11 @@ class BeurerCoordinator:
             except BleakError:
                 pass
             self._last_run = time.monotonic()
+            # Once only, so a device that always fails is not contacted without a pause.
+            retry = getattr(session, "retry_soon", False) and not self._retried
+            if retry:
+                self._retry_soon()
+            self._retried = retry
         if isinstance(session, SanitasSession):
             if session.created_uid is not None:
                 self.needs_reference.add(session.created_uid)
