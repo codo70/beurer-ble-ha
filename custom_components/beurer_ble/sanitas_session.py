@@ -216,7 +216,10 @@ class SanitasSession:
             ack = await self._wait_ack(CMD_GET_SAVED_MEASUREMENTS)
             parts = ack[3] if len(ack) > 3 else 0
             if parts:
-                await self._wait_until(lambda p=parts: self._saved_last_index >= p, DATA_TIMEOUT)
+                # About 0.3 s per part: a long history needs more than DATA_TIMEOUT.
+                await self._wait_until(
+                    lambda p=parts: self._saved_last_index >= p, DATA_TIMEOUT + parts
+                )
         self._saved_uid = None
 
     async def _status(self) -> None:

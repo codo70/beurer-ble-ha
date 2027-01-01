@@ -29,9 +29,10 @@ from .const import (
     DOMAIN,
     LISTEN_TIME,
     RETRY_COOLDOWN,
+    SCALE_COOLDOWN,
     SIGNAL_UPDATE,
 )
-from .devices import FAMILY_SANITAS, FAMILY_STANDARD, DeviceModel
+from .devices import FAMILY_BPM, FAMILY_SANITAS, FAMILY_STANDARD, DeviceModel
 from .gatt import ScaleDisconnected
 from .sanitas_protocol import NewUser, start_byte_for_name
 from .sanitas_session import SanitasSession
@@ -186,7 +187,7 @@ class BeurerCoordinator:
     ) -> None:
         if self._task and not self._task.done():
             return
-        if time.monotonic() - self._last_run < COOLDOWN:
+        if time.monotonic() - self._last_run < self._cooldown:
             return
         self._last_run = time.monotonic()
         self._task = self.entry.async_create_background_task(
@@ -232,8 +233,13 @@ class BeurerCoordinator:
         return BPMSession(client, tz)
 
     def _retry_soon(self) -> None:
-        """Let the next advertisement start a new attempt after RETRY_COOLDOWN, not COOLDOWN."""
-        self._last_run = time.monotonic() - COOLDOWN + RETRY_COOLDOWN
+        """Let the next advertisement start a new attempt after RETRY_COOLDOWN."""
+        self._last_run = time.monotonic() - self._cooldown + RETRY_COOLDOWN
+
+    @property
+    def _cooldown(self) -> float:
+        # Blood pressure monitors advertise only briefly after a reading.
+        return COOLDOWN if self.model.family == FAMILY_BPM else SCALE_COOLDOWN
 
     async def _async_sync(self) -> None:
         ble_device = bluetooth.async_ble_device_from_address(self.hass, self.address, connectable=True)

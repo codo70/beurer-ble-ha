@@ -12,6 +12,9 @@ CONF_CONSENT = "consent_codes"
 
 # Do not reconnect sooner than this after a sync finished (seconds).
 COOLDOWN = 90
+# Scales keep advertising for hours: wait this long before the next sync, so the
+# scale is not woken up every 90 s (drained the BF700 batteries in two weeks).
+SCALE_COOLDOWN = 1800
 # After a failed connect, try again this soon: the device only advertises briefly.
 RETRY_COOLDOWN = 5
 # Scales: after the first download stay connected this long and listen for a
