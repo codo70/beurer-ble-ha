@@ -198,6 +198,21 @@ async def test_pairing():
     assert dev.cleared and s.retry_soon
     print("pairing / incomplete services OK")
 asyncio.run(test_pairing())
+
+async def test_hangup():
+    s = std.StandardSession(FakeBF720(), timezone.utc, devices.identify("BF720"), {1: 4711})
+    drain = s._drain
+    async def drain_then_hangup(*a, **k):
+        await drain(*a, **k); raise BleakError("disconnected")
+    s._drain = drain_then_hangup
+    try: await s.run(0)
+    except BleakError: pass
+    [m] = s.measurements["1"]
+    assert "water_pct" in m and "water_mass_kg" not in m, m
+    m = std.finish_values({"weight_kg": 80.0, "bmi": 4769.3, "water_mass_kg": 17.1, "fat_pct": 20.0})
+    assert m == {"weight_kg": 80.0, "fat_pct": 20.0}, m
+    print("hang-up / implausible values OK")
+asyncio.run(test_hangup())
 print("ALL OK")
 
 # ---------------------------------------------------------------- guest assignment by weight

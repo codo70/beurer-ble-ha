@@ -290,7 +290,7 @@ Then restart Home Assistant, wake the device and confirm it under *Settings → 
 ## Notes
 
 - Devices accept only **one** connection at a time. Close HealthManager on your phone, otherwise it may grab the device first.
-- Some devices require pairing, e.g. the BF720. The integration then pairs on its own. If nothing arrives through a Bluetooth proxy, pair the device by hand on the proxy if it offers that (e.g. Kiosk Satellite on Android, for example). Devices that show a code to type in during pairing do not work.
+- Some devices require pairing, e.g. the BF720. The integration then pairs on its own. If nothing arrives through a Bluetooth proxy, pair the device by hand on the proxy if it offers that (e.g. Kiosk Satellite on Android). Devices that show a code to type in during pairing do not work.
 - Debug logging:
   ```yaml
   logger:

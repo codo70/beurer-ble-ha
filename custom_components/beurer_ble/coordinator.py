@@ -87,7 +87,8 @@ class BeurerCoordinator:
         self._start_byte = start_byte_for_name(name)
         self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._task: asyncio.Task | None = None
-        self._last_run = 0.0
+        # monotonic() counts from boot: 0.0 would block syncs right after a reboot.
+        self._last_run = float("-inf")
         self._retried = False
         self._unsub: list[CALLBACK_TYPE] = []
         self.person_map: dict[str, str] = dict(entry.options.get(CONF_PERSONS, {}))

@@ -124,8 +124,14 @@ def parse_body_composition(
     return user, ts, {k: v for k, v in values.items() if v}
 
 
+# Human ranges. The BF720 now and then sends one reading with garbled fields
+# (BMI 4769, water 21 %): such values are dropped, the rest of the reading is kept.
+# shortcut: guards the symptom, fix the parser once raw frames of such a reading exist.
+PLAUSIBLE = {"bmi": (10, 70), "water_pct": (30, 80), "fat_pct": (3, 70), "muscle_pct": (10, 70)}
+
+
 def finish_values(values: dict) -> dict:
-    """Derive water % and bone mass, drop helper fields."""
+    """Derive water % and bone mass, drop helper fields and implausible values."""
     weight = values.get("weight_kg")
     water = values.pop("water_mass_kg", None)
     soft_lean = values.pop("soft_lean_kg", None)
@@ -137,6 +143,9 @@ def finish_values(values: dict) -> dict:
         bone = lean - soft_lean
         if 0 < bone < 10:
             values["bone_kg"] = round(bone, 2)
+    for key, (low, high) in PLAUSIBLE.items():
+        if key in values and not low <= values[key] <= high:
+            _LOGGER.warning("Dropping implausible %s %s (reading %s)", key, values.pop(key), values)
     return values
 
 
@@ -272,25 +281,27 @@ class StandardSession(BaseSession):
                 _LOGGER.warning("Pairing with the %s failed: %r", self._model.model, err)
                 raise
         await self._notify_with_pairing(weight, "weight")
-        if body := self._find_char(SVC_BODY_COMPOSITION, CHR_BODY_COMPOSITION):
-            await self._client.start_notify(body, self._notify_cb("bodycomp"))
-        ucp = self._find_char(SVC_USER_DATA, CHR_USER_CONTROL_POINT)
-        if ucp is not None:
-            await self._client.start_notify(ucp, self._notify_cb("ucp"))
-        self.connected_ok = True
-        self._log_services()
-        await self._read_battery()
-        await self._write_time()
-        await self._read_user_list()
+        try:
+            if body := self._find_char(SVC_BODY_COMPOSITION, CHR_BODY_COMPOSITION):
+                await self._client.start_notify(body, self._notify_cb("bodycomp"))
+            ucp = self._find_char(SVC_USER_DATA, CHR_USER_CONTROL_POINT)
+            if ucp is not None:
+                await self._client.start_notify(ucp, self._notify_cb("ucp"))
+            self.connected_ok = True
+            self._log_services()
+            await self._read_battery()
+            await self._write_time()
+            await self._read_user_list()
 
-        if ucp is not None:
-            for slot, code in self._consents.items():
-                if await self._consent(ucp, slot, code):
-                    # Stored measurements of this user follow as indications.
-                    await self._drain(self._handle, idle=4, total=30)
+            if ucp is not None:
+                for slot, code in self._consents.items():
+                    if await self._consent(ucp, slot, code):
+                        # Stored measurements of this user follow as indications.
+                        await self._drain(self._handle, idle=4, total=30)
 
-        if listen_time > 0:
-            await self._drain(self._handle, idle=listen_time, total=listen_time)
-
-        for pid, lst in self.measurements.items():
-            self.measurements[pid] = [finish_values(m) for m in lst if m.get("weight_kg")]
+            if listen_time > 0:
+                await self._drain(self._handle, idle=listen_time, total=listen_time)
+        finally:
+            # Keep what arrived, also when the scale hangs up first.
+            for pid, lst in self.measurements.items():
+                self.measurements[pid] = [finish_values(m) for m in lst if m.get("weight_kg")]
