@@ -24,6 +24,8 @@ class DeviceModel:
     model: str
     # Standard scales: Beurer user list (service, characteristic) or None.
     user_list: tuple[str, str] | None = None
+    # Pair before subscribing: the scale refuses subscriptions on an unpaired link.
+    pair_first: bool = False
 
 
 _BF105_LIST = (uuid16(0xFFFF), uuid16(0x0001))
@@ -34,7 +36,7 @@ _BF600_LIST = (uuid16(0xFFF0), uuid16(0xFFF2))
 _STANDARD = (
     ("bf1000", DeviceModel(FAMILY_STANDARD, "BF1000", _BF105_LIST)),
     ("bf105", DeviceModel(FAMILY_STANDARD, "BF105", _BF105_LIST)),
-    ("bf720", DeviceModel(FAMILY_STANDARD, "BF720", _BF105_LIST)),
+    ("bf720", DeviceModel(FAMILY_STANDARD, "BF720", _BF105_LIST, pair_first=True)),
     ("bf915", DeviceModel(FAMILY_STANDARD, "BF915", _BF105_LIST)),
     ("sbf72", DeviceModel(FAMILY_STANDARD, "Sanitas SBF72", _BF105_LIST)),
     ("sbf73", DeviceModel(FAMILY_STANDARD, "Sanitas SBF73", _BF105_LIST)),

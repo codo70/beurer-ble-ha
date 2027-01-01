@@ -32,6 +32,7 @@ from .const import (
     CONF_PERSONS,
     DOMAIN,
 )
+from .coordinator import consents_valid
 from .devices import FAMILY_BPM, FAMILY_STANDARD, DeviceModel, identify
 
 
@@ -142,7 +143,10 @@ class BeurerOptionsFlow(OptionsFlow):
         # Form field label -> device person id
         fields = {f"{label} [{pid}]": pid for pid, label in sorted(persons.items()) if pid != "guest"}
 
-        if user_input is not None:
+        errors: dict[str, str] = {}
+        if user_input is not None and not consents_valid(user_input.get(CONF_CONSENT)):
+            errors[CONF_CONSENT] = "invalid_consent"
+        elif user_input is not None:
             data: dict[str, Any] = {
                 CONF_PERSONS: {
                     pid: user_input[field] for field, pid in fields.items() if user_input.get(field)
@@ -173,7 +177,8 @@ class BeurerOptionsFlow(OptionsFlow):
         ] = NumberSelector(NumberSelectorConfig(min=0, max=36500, step=1, mode=NumberSelectorMode.BOX))
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(schema),
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(schema), user_input),
+            errors=errors,
             description_placeholders={
                 "persons": ", ".join(fields) if fields else "–",
             },

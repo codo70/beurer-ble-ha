@@ -19,6 +19,9 @@
     }
   },
   "options": {
+    "error": {
+      "invalid_consent": "Enter each code as slot:code, e.g. 1:1234."
+    },
     "step": {
       "init": {
         "title": "Assign persons",
