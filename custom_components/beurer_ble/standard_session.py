@@ -254,6 +254,10 @@ class StandardSession(BaseSession):
                 await self._handle(*await self._next(remaining))
             except TimeoutError:
                 break
+        if self._ucp_result is None:
+            # No answer at all says nothing about the code; seen often with the BF720.
+            _LOGGER.debug("Scale did not answer the consent request for user slot %s", slot)
+            return False
         if self._ucp_result != UCP_SUCCESS:
             _LOGGER.warning(
                 "Scale refused consent for user slot %s (result %s). Check the consent code",
